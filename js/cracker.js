@@ -11,21 +11,21 @@
   const DIVERGE = 8;   // energy error that counts as a divergence. Stan uses 1000; a toy this small needs a stricter ear.
   const sq = x => x * x;
   const LAND = {
-    hill: { name: '雪丘', note: '相关的二维高斯。最温和，句子长而圆。', box: [-3.6, 3.6, -3, 3], eps: 0.34, ex: 0, ey: 0,
+    hill: { en: 'Snow hill', name: '雪丘', noteEn: 'A correlated Gaussian. The gentlest one, with long round phrases.', note: '相关的二维高斯。最温和，句子长而圆。', box: [-3.6, 3.6, -3, 3], eps: 0.34, ex: 0, ey: 0,
       f(q, gr) { const r = 0.75, s = 1 / (1 - r * r), a = q[0] / 1.15, b = q[1]; gr[0] = -s * (a - r * b) / 1.15; gr[1] = -s * (b - r * a); return -0.5 * s * (a * a - 2 * r * a * b + b * b); }, init: [[-2.6, -2.2], [2.8, 1.6], [-1, 2.4], [1.6, -2.4]] },
-    banana: { name: '香蕉', note: '弯曲的山谷。旋律沿着谷底滑行，再甩上去。', box: [-3.4, 3.4, -2.2, 6.2], eps: 0.19,
+    banana: { en: 'Banana', name: '香蕉', noteEn: 'A curved valley. The tune glides along the floor and swings up the side.', note: '弯曲的山谷。旋律沿着谷底滑行，再甩上去。', box: [-3.4, 3.4, -2.2, 6.2], eps: 0.19,
       f(q, gr) { const a = q[0] / 1.25, u = q[1] - 0.62 * q[0] * q[0], s = 0.42; gr[0] = -a / 1.25 + u / (s * s) * 1.24 * q[0]; gr[1] = -u / (s * s); return -0.5 * a * a - 0.5 * sq(u / s); }, init: [[-2.6, 4.6], [2.6, 5], [0.2, 0.6], [1.8, 1.2]] },
-    funnel: { name: '漏斗', note: 'Neal 漏斗。颈部太窄，容易发散，蓝调音最多。', box: [-6, 6, -6.4, 5.4], eps: 0.42,
+    funnel: { en: 'Funnel', name: '漏斗', noteEn: 'Neal’s funnel. The neck is too narrow, so it diverges easily and has the most blue notes.', note: 'Neal 漏斗。颈部太窄，容易发散，蓝调音最多。', box: [-6, 6, -6.4, 5.4], eps: 0.42,
       f(q, gr) { const v = q[1], e = Math.exp(-v), x = q[0]; gr[0] = -x * e; gr[1] = -v / 6.25 - 0.5 + 0.5 * x * x * e; return -v * v / 12.5 - 0.5 * v - 0.5 * x * x * e; }, init: [[1.6, 2.6], [-2, 3], [0.6, 0], [3.4, 3.6]] },
-    wreath: { name: '花环', note: '环形后验。没有家，和声一直绕圈。', box: [-3.4, 3.4, -2.9, 2.9], eps: 0.17,
+    wreath: { en: 'Wreath', name: '花环', noteEn: 'A ring. There is no single home, so the harmony keeps circling.', note: '环形后验。没有家，和声一直绕圈。', box: [-3.4, 3.4, -2.9, 2.9], eps: 0.17,
       f(q, gr) { const r = Math.hypot(q[0], q[1]) + 1e-9, d = (r - 2) / 0.22; gr[0] = -d / 0.22 * q[0] / r; gr[1] = -d / 0.22 * q[1] / r; return -0.5 * d * d; }, init: [[-2, 0.4], [2.1, 0], [0, 2], [0.3, -2.1]] },
-    candles: { name: '两支蜡烛', note: '双峰。链被困在各自的峰里，R-hat 降不下来，声部就一直不同调。', box: [-4, 4, -2.9, 2.9], eps: 0.26,
+    candles: { en: 'Two candles', name: '两支蜡烛', noteEn: 'Two modes. Chains get stuck, each in its own, so R-hat stays high and the voices never share a key.', note: '双峰。链被困在各自的峰里，R-hat 降不下来，声部就一直不同调。', box: [-4, 4, -2.9, 2.9], eps: 0.26,
       f(q, gr) { const s = 0.62, L = [-0.5 * (sq((q[0] + 2) / s) + sq(q[1] / 1.0)), -0.5 * (sq((q[0] - 2) / s) + sq(q[1] / 1.0))], l = N.lae(L[0], L[1]), w = Math.exp(L[0] - l); gr[0] = -(w * (q[0] + 2) + (1 - w) * (q[0] - 2)) / (s * s); gr[1] = -q[1]; return l; }, init: [[-2.2, 1], [2.3, -1.4], [-1.6, -1.8], [1.8, 1.6]] },
   };
   const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], lydian: [0, 2, 4, 6, 7, 9, 11], dorian: [0, 2, 3, 5, 7, 9, 10], minor: [0, 2, 3, 5, 7, 8, 10] };
   // Degrees ordered by distance from home. The log-density gap of the current sample picks one.
   const PATH = { major: [0, 5, 3, 1, 2, 4], lydian: [0, 1, 5, 2, 6, 4], dorian: [0, 3, 6, 2, 4, 1], minor: [0, 5, 3, 2, 6, 4] };
-  const VOICES = [{ inst: 'celesta', name: '钢片琴', lo: 72, clef: 'treble', prog: 8, gain: 1 }, { inst: 'harp', name: '竖琴', lo: 57, clef: 'treble', prog: 46, gain: 0.8 }, { inst: 'pizz', name: '拨弦', lo: 45, clef: 'bass', prog: 45, gain: 0.8 }, { inst: 'glass', name: '玻璃琴', lo: 64, clef: 'treble', prog: 92, gain: 0.6 }];
+  const VOICES = [{ inst: 'celesta', name: 'Celesta', lo: 72, clef: 'treble', prog: 8, gain: 1 }, { inst: 'harp', name: 'Harp', lo: 57, clef: 'treble', prog: 46, gain: 0.8 }, { inst: 'pizz', name: 'Pizzicato', lo: 45, clef: 'bass', prog: 45, gain: 0.8 }, { inst: 'glass', name: 'Glass harp', lo: 64, clef: 'treble', prog: 92, gain: 0.6 }];
   const OFFS = [0, 6, 1, -3];
   const chordOf = (deg, scale, pc) => { const at = k => scale[k % 7] + 12 * Math.floor(k / 7); const r = at(deg), ivs = [0, at(deg + 2) - r, at(deg + 4) - r, at(deg + 6) - r]; const k = ivs.slice(1).join(); const kind = { '4,7,11': 'maj7', '3,7,10': 'm7', '4,7,10': '7', '3,6,10': 'm7b5' }[k] || 'maj'; return { root: S.mod(pc + r, 12), ivs, kind }; };
   const SUF = { maj7: 'maj7', m7: 'm7', '7': '7', m7b5: 'm7b5', maj: '' };
@@ -65,9 +65,9 @@
     const fif = S.keyFifths({ pc, mode }); chords.forEach(c => { c.sym = S.pcName(c.root, fif) + SUF[c.kind]; });
     // harp accompaniment under chain 1, restruck every bar
     const lh = []; for (let b = 0; b < bars; b++) for (const c of chords) { const a = Math.max(c.t, b * 16), z = Math.min(c.t + c.d, (b + 1) * 16); if (z <= a) continue; const r = 36 + S.mod(c.root - 0, 12) + (S.mod(c.root, 12) < 4 ? 12 : 0), full = [r, r + 7, r + 12 + c.ivs[1]]; if (z - a >= 16 && a !== last) { [0, 1, 2].forEach(i => lh.push({ t: a + i * 2, d: i === 2 ? z - a - 4 : 2, p: [full[i]], v: 0.42 })); } else lh.push({ t: a, d: z - a, p: full, v: 0.42 }); }
-    const parts = [{ id: 'RH', name: VOICES[0].name, clef: 'treble', notes: st[0].notes }, { id: 'LH', name: '竖琴', clef: 'bass', notes: lh }];
+    const parts = [{ id: 'RH', name: VOICES[0].name, clef: 'treble', notes: st[0].notes }, { id: 'LH', name: 'Harp', clef: 'bass', notes: lh }];
     for (let c = 1; c < chains; c++) parts.push({ id: 'C' + (c + 1), name: VOICES[c].name, clef: VOICES[c].clef, notes: st[c].notes });
-    const score = { title: `NUTcracker: ${L.name}, seed ${seed}`, composer: 'No-U-Turn Sampler', software: 'NUTcracker', key: { pc, mode }, beats: 4, tempo, swing: 0.5, bars, chords, parts };
+    const score = { title: `NUTcracker: ${L.en}, seed ${seed}`, composer: 'No-U-Turn Sampler', software: 'NUTcracker', key: { pc, mode }, beats: 4, tempo, swing: 0.5, bars, chords, parts };
     const sp = 15 / tempo, hum = N.RNG(seed + 9), slow = t => { const x = Math.max(0, t - last + 8); return t * sp + x * x * sp * 0.018; };
     const conv = (ns, ped) => ns.flatMap(n => n.p.map((p, i) => ({ on: slow(n.t) + i * 0.018 + hum.u() * 0.006, off: slow(n.t + n.d), ped: slow(n.t + Math.max(n.d, ped)), p, v: n.v })));
     const tracks = st.map((s, c) => ({ name: VOICES[c].name, inst: VOICES[c].inst, channel: c, program: VOICES[c].prog, gain: VOICES[c].gain, notes: conv(s.notes, 4) }));
