@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NUTcracker 胡桃夹子</title>
+<meta name="claude:search" content="An interactive toy that turns the No-U-Turn Sampler into music. A ball rolls over a candy-coloured posterior landscape; every leapfrog step is a note, U-turns end phrases, divergences are blue notes. Pick a landscape, number of chains and step size, listen, see staff and numbered notation, and save MIDI, MusicXML or WAV. Also: MCMC sonification, Hamiltonian Monte Carlo demo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Noto+Sans+SC:wght@400;500;700&family=ZCOOL+XiaoWei&display=swap">
+<style>
+:root{color-scheme:light;--plum:#3d0e2e;--deep:#2a0820;--pink:#f7a9c4;--cream:#fff3ea;--red:#d5213c;--mint:#8ee6cb;--ink:#2a0820}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--plum);color:var(--cream);font:16px/1.6 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+h1,h2{font-family:Limelight,"ZCOOL XiaoWei",serif;font-weight:400;line-height:1.08;margin:0}h2{font-family:"ZCOOL XiaoWei",serif;font-size:30px}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer;min-height:44px;border:0;border-radius:4px;padding:0 16px}
+:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.stage{position:relative}.stage canvas{display:block;width:100%;height:clamp(380px,62vh,640px);touch-action:manipulation}
+.top{position:absolute;left:max(4vw,16px);top:18px;right:max(4vw,16px);pointer-events:none;text-shadow:0 1px 10px #3d0e2e99}
+.top h1{font-size:clamp(34px,6vw,52px)}.top p{margin:6px 0 0;max-width:26em}
+#cap{position:absolute;left:max(4vw,16px);bottom:14px;margin:0;background:var(--deep);padding:4px 12px;border-radius:3px;font-size:15px;max-width:calc(100% - 32px)}
+.bar{background:var(--deep)}.bar .in{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:end;padding:16px max(4vw,16px) 20px;max-width:1340px}
+.fld{display:grid;gap:4px;font-size:14px}.fld>span{opacity:.85}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{background:#ffffff14;padding:0 13px}.chips [aria-pressed=true]{background:var(--pink);color:var(--ink);font-weight:700}
+#play{background:var(--red);font-weight:700;min-width:104px;font-size:17px}#again{background:var(--mint);color:var(--ink);font-weight:700}
+input[type=range]{accent-color:var(--pink);width:150px;height:44px;margin:0}select{height:44px;background:#ffffff14;border:0;border-radius:4px;padding:0 10px}select option{color:#000}
+#seek{width:100%;height:28px}.wide{flex:1 1 100%;display:flex;gap:12px;align-items:center;font-variant-numeric:tabular-nums;font-size:14px}
+</style>
+<div class="stage"><canvas id="c" role="img" aria-label="小球在后验地形上滚动，每一步蛙跳弹出一个音"></canvas>
+<div class="top"><h1>NUTcracker</h1><p>一个采样器在后验地形上滚动。它每走一步，就弹一个音。</p></div><p id="cap" aria-live="off">按“播放”，看小球从山坡滚下来。</p></div>
+<div class="bar"><div class="in">
+<button id="play">播放</button><button id="again">换一次抽样</button>
+<div class="fld"><span>后验地形</span><div class="chips" id="lands"></div></div>
+<div class="fld"><span>链的条数</span><div class="chips" id="chs"></div></div>
+<label class="fld" for="eps"><span>步长 ε <b id="epsv"></b></span><input type="range" id="eps" min="-1.2" max="1.2" step="0.05" value="0"></label>
+<label class="fld" for="tempo"><span>速度 <b id="tempov"></b></span><input type="range" id="tempo" min="56" max="132" step="2" value="84"></label>
+<label class="fld" for="mode"><span>调式</span><select id="mode"><option value="major">大调</option><option value="lydian">利底亚</option><option value="dorian">多利亚</option><option value="minor">小调</option></select></label>
+<label class="fld" for="bars"><span>长度</span><select id="bars"><option>8</option><option selected>16</option><option>32</option></select></label>
+<div class="wide"><span id="now">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="播放位置"><span id="dur"></span></div>
+</div></div>
+<style>
+.map{background:var(--pink);color:var(--ink)}.map ul{list-style:none;margin:22px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px 32px}
+.map li{display:grid;grid-template-columns:72px 1fr;gap:14px;align-items:center}.map svg{width:72px;height:56px}.map b{display:block;font-size:18px}.map p{margin:0}
+.map .big{max-width:44em;margin:14px 0 0}
+</style>
+<section class="band map"><div class="in"><h2>采样器做了什么，你就听到什么</h2>
+<p class="big">NUTS 每次把轨迹翻倍：1、2、4、8 步。2ᵏ−1 步蛙跳加上 1 个落点，正好是 2ᵏ 个音，刚好填满一个二拍子的小节。这里的节拍是算法自带的；如果轨迹提前掉头，落点就拉长，把小节补满。</p>
+<ul id="legend"></ul></div></section>
+<style>
+.sheet{background:var(--cream);color:var(--ink)}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sheet .chips button{background:#3d0e2e14}.sheet .chips [aria-pressed=true]{background:var(--plum);color:var(--cream)}
+.paper{background:#fff;padding:18px 14px;border-radius:3px;min-height:220px;overflow-x:auto}.now,.now *{fill:var(--red)!important;color:var(--red)}
+#stats{display:flex;flex-wrap:wrap;gap:6px 34px;margin:18px 0 0;padding:0}#stats div{display:flex;gap:8px;align-items:baseline}#stats dt{font-size:15px}#stats dd{margin:0;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+#saved{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#saved span{display:flex;background:#3d0e2e14;border-radius:4px}#saved button{background:none}
+#msg{min-height:1.6em;margin:8px 0 0}
+footer{background:var(--deep);font-size:14px}footer a{color:var(--mint)}
+</style>
+<section class="band sheet"><div class="in"><div class="row"><h2>乐谱</h2><div class="chips" id="tabs"><button data-v="staff" aria-pressed="true">五线谱</button><button data-v="jian" aria-pressed="false">简谱</button></div>
+<div class="chips" id="exp"><button data-x="keep">保存这一段</button><button data-x="mid">MIDI</button><button data-x="xml">MusicXML</button><button data-x="wav">WAV</button></div></div>
+<div class="paper"><div id="staff"></div><div id="jian" hidden></div></div><p id="msg" role="status"></p><dl id="stats"></dl><div id="saved"></div></div></section>
+<footer class="band"><div class="in">NUTS、和声映射与所有音色都在你的浏览器里实时计算，没有使用任何现成乐曲。五线谱由 <a href="https://www.abcjs.net">abcjs</a> 绘制。R-hat 只用了很少的样本，波动较大，在这里是音乐参数，不是收敛证明。能量误差超过 8 就算发散，比 Stan 默认的 1000 严格得多，为的是让你听得到。</div></footer>
+<script src="js/vendor/abcjs-basic-min.js"></script>
+<script src="js/score.js"></script><script src="js/jianpu.js"></script><script src="js/audio.js"></script><script src="js/nuts.js"></script><script src="js/cracker.js"></script><script src="js/kit.js"></script><script src="js/app.js"></script>
+</body>
+</html>
